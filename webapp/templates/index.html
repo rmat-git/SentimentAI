@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentiment AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="header-title">
+        <h1>Sentiment AI</h1>
+    </div>
+
+    <div class="chat-container">
+        <main class="chatbox" id="chatbox">
+            <div class="welcome-message" id="welcome-message">
+                <p>WELCOME!</p>
+            </div>
+        </main>
+
+        <div class="input-wrapper">
+            <form id="chat-form" class="input-area">
+                <textarea 
+                    id="user-input" 
+                    placeholder="Input message here..." 
+                    required
+                    rows="1" 
+                    autocomplete="off"></textarea> 
+                <button type="submit" aria-label="Send message">
+                    ➤
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    const chatForm = document.getElementById('chat-form');
+    const userInput = document.getElementById('user-input');
+    const chatbox = document.getElementById('chatbox');
+    const welcomeMessage = document.querySelector('.welcome-message');
+
+    userInput.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            
+            if (userInput.value.trim().length > 0) {
+                chatForm.dispatchEvent(new Event('submit'));
+            }
+        }
+    });
+
+    chatForm.addEventListener('submit', async function(event) {
+        event.preventDefault();
+
+        const messageText = userInput.value.trim();
+
+        if (messageText) {
+            if (welcomeMessage) {
+                welcomeMessage.remove();
+                chatbox.style.display = 'block'; 
+            }
+
+            appendMessage(messageText, 'user');
+
+            userInput.value = '';
+            userInput.style.height = 'auto';
+
+            await getSentimentPrediction(messageText);
+        }
+    });
+
+    function autoResizeTextarea() {
+        this.style.height = 'auto';
+        this.style.height = (this.scrollHeight) + 'px'; 
+    }
+
+    userInput.addEventListener('input', autoResizeTextarea, false);
+
+    async function getSentimentPrediction(text) {
+        try {
+            const serverUrl = 'http://127.0.0.1:3000/predict_sentiment'; 
+
+            const response = await fetch(serverUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: text })
+            });
+
+            if (!response.ok) {
+                console.error("HTTP Request Failed. Status:", response.status);
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+        
+        const sentiment = data.sentiment || 'N/A';
+        const rawConfidenceScore = data.confidence;
+
+        let displayedConfidence;
+        
+        if (sentiment === 'Positive') {
+            displayedConfidence = rawConfidenceScore;
+        } else {
+            displayedConfidence = 1.0 - rawConfidenceScore; 
+        }
+
+        const confidencePercent = (displayedConfidence * 100).toFixed(2);
+        const confidenceText = ` (Confidence: ${confidencePercent}%)`;
+
+        const botResponse = `The Statement is <strong>${sentiment}</strong>.<br>${confidenceText}`;
+        
+        appendMessage(botResponse, 'bot');
+
+    } catch (error) {
+        console.error("Sentiment analysis failed:", error);
+        appendMessage("Sorry, model server is currently unavailable.", 'bot');
+    }
+    }
+
+    function appendMessage(text, sender) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', `${sender}-message`);
+
+        const contentDiv = document.createElement('div');
+        contentDiv.classList.add('message-content'); 
+
+        const messageParagraph = document.createElement('p');
+        messageParagraph.innerHTML = text; 
+    
+        contentDiv.appendChild(messageParagraph);
+        messageDiv.appendChild(contentDiv);
+
+        chatbox.appendChild(messageDiv);
+
+        chatbox.scrollTop = chatbox.scrollHeight;
+    }
+</script>
+</body>
+</html>
