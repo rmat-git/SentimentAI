@@ -4,139 +4,543 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sentiment AI</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --purple-deep:  #2a0a4a;
+            --purple-mid:   #6237A0;
+            --purple-light: #c084fc;
+            --cream:        #f5f0eb;
+            --ink:          #1a1025;
+            --muted:        #8b7fa0;
+            --card:         #ffffff;
+            --border:       rgba(98, 55, 160, 0.15);
+            --header-h:     68px;
+            --input-h:      130px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--cream);
+            color: var(--ink);
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 300;
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0.5;
+        }
+
+        /* ── HEADER ── */
+        .header {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%;
+            height: var(--header-h);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(245, 240, 235, 0.88);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-inner {
+            width: 100%;
+            max-width: 1200px;
+            padding: 0 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-wordmark {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+        }
+
+        .header-wordmark span.serif {
+            font-family: 'DM Serif Display', serif;
+            font-size: 1.95rem;
+            color: var(--ink);
+            letter-spacing: -0.5px;
+        }
+
+        .header-wordmark span.tag {
+            font-size: 0.65rem;
+            font-weight: 500;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: var(--purple-mid);
+            background: rgba(98, 55, 160, 0.08);
+            padding: 3px 8px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+
+        .status-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: #7eca9c;
+            box-shadow: 0 0 0 2px rgba(126, 202, 156, 0.3);
+            animation: pulse-dot 2.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(126, 202, 156, 0.3); }
+            50%       { box-shadow: 0 0 0 5px rgba(126, 202, 156, 0.1); }
+        }
+
+        /* ── CHAT CONTAINER ── */
+        .chat-container {
+            width: 100%;
+            max-width: 704px;
+            padding: 0 28px;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chatbox {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding-top: calc(var(--header-h) + 20px);
+            padding-bottom: calc(var(--input-h) + 20px);
+            display: flex;
+            flex-direction: column;
+            scroll-behavior: smooth;
+        }
+
+        .chatbox::-webkit-scrollbar { width: 4px; }
+        .chatbox::-webkit-scrollbar-track { background: transparent; }
+        .chatbox::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        /* ── WELCOME: fixed between header and input, always fully visible ── */
+        .welcome-message {
+            position: fixed;
+            top: var(--header-h);
+            bottom: var(--input-h);
+            left: 0;
+            right: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px 32px;
+            gap: 12px;
+            animation: fade-up 0.8s ease both;
+            pointer-events: none;
+            z-index: 10;
+            overflow: visible;
+        }
+
+        .welcome-message * { pointer-events: auto; }
+
+        @keyframes fade-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .welcome-headline {
+            font-family: 'DM Serif Display', serif;
+            font-size: clamp(1.8rem, 8vw, 4rem);
+            line-height: 1.08;
+            letter-spacing: -1.5px;
+            background: linear-gradient(135deg, #2a0a4a 0%, #6237A0 45%, #c084fc 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            width: 100%;
+            word-break: break-word;
+        }
+
+        .welcome-sub {
+            font-size: 0.88rem;
+            color: var(--muted);
+            max-width: 280px;
+            line-height: 1.7;
+        }
+
+        .welcome-hint {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+            padding: 9px 16px;
+            border: 1px solid var(--border);
+            border-radius: 30px;
+            font-size: 0.78rem;
+            color: var(--muted);
+            background: rgba(98, 55, 160, 0.03);
+            max-width: 100%;
+            box-sizing: border-box;
+            white-space: normal;
+            text-align: left;
+        }
+
+        .welcome-hint svg { flex-shrink: 0; }
+
+        /* ── MESSAGES ── */
+        .message {
+            display: flex;
+            width: 100%;
+            margin-bottom: 16px;
+            padding: 0;
+            animation: msg-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+
+        @keyframes msg-in {
+            from { opacity: 0; transform: translateY(10px) scale(0.98); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .message-content {
+            max-width: 74%;
+            word-wrap: break-word;
+        }
+
+        .user-message { justify-content: flex-end; }
+
+        .user-message .message-content {
+            background: var(--purple-mid);
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 22px;
+            border-top-right-radius: 6px;
+            font-size: 0.93rem;
+            font-weight: 400;
+            box-shadow: 0 4px 20px rgba(98, 55, 160, 0.3);
+        }
+
+        .bot-message { justify-content: flex-start; }
+
+        .bot-message .message-content {
+            background: var(--card);
+            color: var(--ink);
+            padding: 16px 20px;
+            border-radius: 22px;
+            border-top-left-radius: 6px;
+            font-size: 0.93rem;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 12px rgba(26, 16, 37, 0.06);
+        }
+
+        .bot-label {
+            font-size: 0.62rem;
+            font-weight: 500;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--purple-mid);
+            margin-bottom: 6px;
+        }
+
+        .sentiment-result { display: flex; flex-direction: column; gap: 10px; }
+
+        .sentiment-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'DM Serif Display', serif;
+            font-size: 1.4rem;
+            letter-spacing: -0.5px;
+        }
+
+        .chip-positive { color: #2d8a5e; }
+        .chip-negative { color: #c0392b; }
+
+        .confidence-bar-wrap { display: flex; align-items: center; gap: 10px; }
+
+        .confidence-bar-bg {
+            flex-grow: 1;
+            height: 4px;
+            background: rgba(98, 55, 160, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .confidence-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            background: linear-gradient(90deg, var(--purple-mid), var(--purple-light));
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .confidence-label {
+            font-size: 0.75rem;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .thinking { display: flex; gap: 5px; align-items: center; padding: 14px 18px; }
+
+        .thinking span {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--purple-mid);
+            opacity: 0.4;
+            animation: blink 1.4s ease-in-out infinite;
+        }
+
+        .thinking span:nth-child(2) { animation-delay: 0.2s; }
+        .thinking span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes blink {
+            0%, 80%, 100% { opacity: 0.4; transform: scale(1); }
+            40%            { opacity: 1;   transform: scale(1.3); }
+        }
+
+        /* ── INPUT ── */
+        .input-wrapper {
+            position: fixed;
+            bottom: 0; left: 0;
+            width: 100%;
+            height: var(--input-h);
+            background: rgba(245, 240, 235, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-top: 1px solid var(--border);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .input-area {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            width: calc(100% - 56px);
+            max-width: 704px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            padding: 10px 10px 10px 20px;
+            box-shadow: 0 4px 24px rgba(98, 55, 160, 0.08);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .input-area:focus-within {
+            border-color: var(--purple-mid);
+            box-shadow: 0 4px 24px rgba(98, 55, 160, 0.18);
+        }
+
+        #user-input {
+            flex-grow: 1;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 300;
+            color: var(--ink);
+            resize: none;
+            overflow-y: hidden;
+            max-height: 110px;
+            line-height: 1.5;
+            padding: 6px 0;
+        }
+
+        #user-input::placeholder { color: var(--muted); }
+
+        .send-btn {
+            flex-shrink: 0;
+            width: 42px; height: 42px;
+            border-radius: 50%;
+            border: none;
+            background: var(--purple-mid);
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, transform 0.15s;
+        }
+
+        .send-btn:hover  { background: #7b4fbf; }
+        .send-btn:active { transform: scale(0.93); }
+        .send-btn svg { pointer-events: none; }
+
+        @media (max-width: 640px) {
+            .header-inner { padding: 0 16px; }
+            .chat-container { padding: 0 16px; }
+            .input-area { width: calc(100% - 32px); }
+            .message-content { max-width: 86%; }
+        }
+    </style>
 </head>
 <body>
-    <div class="header-title">
-        <h1>Sentiment AI</h1>
-    </div>
+
+    <header class="header">
+        <div class="header-inner">
+        <div class="header-wordmark">
+            <span class="serif">Sentiment</span>
+            <span class="tag">AI</span>
+        </div>
+        <div class="header-status">
+            <div class="status-dot"></div>
+            Model online
+        </div>
+        </div>
+    </header>
 
     <div class="chat-container">
         <main class="chatbox" id="chatbox">
             <div class="welcome-message" id="welcome-message">
-                <p>WELCOME!</p>
+                <p class="welcome-headline">How do<br><em>you feel?</em></p>
+                <p class="welcome-sub">Paste any text and I'll analyse its emotional tone in real time.</p>
+                <div class="welcome-hint">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    Try: "I'm so thrilled about the weekend!"
+                </div>
             </div>
         </main>
 
         <div class="input-wrapper">
-            <form id="chat-form" class="input-area">
-                <textarea 
-                    id="user-input" 
-                    placeholder="Input message here..." 
-                    required
-                    rows="1" 
-                    autocomplete="off"></textarea> 
-                <button type="submit" aria-label="Send message">
-                    ➤
+            <div class="input-area">
+                <textarea
+                    id="user-input"
+                    placeholder="Type something to analyse…"
+                    rows="1"
+                    autocomplete="off"></textarea>
+                <button class="send-btn" id="send-btn" aria-label="Analyse sentiment">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                    </svg>
                 </button>
-            </form>
+            </div>
         </div>
     </div>
 
-    <script>
-    const chatForm = document.getElementById('chat-form');
-    const userInput = document.getElementById('user-input');
-    const chatbox = document.getElementById('chatbox');
-    const welcomeMessage = document.querySelector('.welcome-message');
+<script>
+    const userInput  = document.getElementById('user-input');
+    const chatbox    = document.getElementById('chatbox');
+    const sendBtn    = document.getElementById('send-btn');
+    const welcomeMsg = document.getElementById('welcome-message');
 
-    userInput.addEventListener('keydown', function(event) {
-        if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            
-            if (userInput.value.trim().length > 0) {
-                chatForm.dispatchEvent(new Event('submit'));
-            }
-        }
-    });
-
-    chatForm.addEventListener('submit', async function(event) {
-        event.preventDefault();
-
-        const messageText = userInput.value.trim();
-
-        if (messageText) {
-            if (welcomeMessage) {
-                welcomeMessage.remove();
-                chatbox.style.display = 'block'; 
-            }
-
-            appendMessage(messageText, 'user');
-
-            userInput.value = '';
-            userInput.style.height = 'auto';
-
-            await getSentimentPrediction(messageText);
-        }
-    });
-
-    function autoResizeTextarea() {
+    userInput.addEventListener('input', function () {
         this.style.height = 'auto';
-        this.style.height = (this.scrollHeight) + 'px'; 
-    }
+        this.style.height = this.scrollHeight + 'px';
+    });
 
-    userInput.addEventListener('input', autoResizeTextarea, false);
-
-    async function getSentimentPrediction(text) {
-        try {
-            const serverUrl = 'http://127.0.0.1:3000/predict_sentiment'; 
-
-            const response = await fetch(serverUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ text: text })
-            });
-
-            if (!response.ok) {
-                console.error("HTTP Request Failed. Status:", response.status);
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            const data = await response.json();
-        
-        const sentiment = data.sentiment || 'N/A';
-        const rawConfidenceScore = data.confidence;
-
-        let displayedConfidence;
-        
-        if (sentiment === 'Positive') {
-            displayedConfidence = rawConfidenceScore;
-        } else {
-            displayedConfidence = 1.0 - rawConfidenceScore; 
+    userInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (this.value.trim()) send();
         }
+    });
 
-        const confidencePercent = (displayedConfidence * 100).toFixed(2);
-        const confidenceText = ` (Confidence: ${confidencePercent}%)`;
+    sendBtn.addEventListener('click', () => { if (userInput.value.trim()) send(); });
 
-        const botResponse = `The Statement is <strong>${sentiment}</strong>.<br>${confidenceText}`;
-        
-        appendMessage(botResponse, 'bot');
-
-    } catch (error) {
-        console.error("Sentiment analysis failed:", error);
-        appendMessage("Sorry, model server is currently unavailable.", 'bot');
+    function send() {
+        const text = userInput.value.trim();
+        if (!text) return;
+        if (welcomeMsg && welcomeMsg.parentNode) welcomeMsg.remove();
+        appendUserMessage(text);
+        userInput.value = '';
+        userInput.style.height = 'auto';
+        const thinkingEl = appendThinking();
+        getSentiment(text, thinkingEl);
     }
+
+    function appendUserMessage(text) {
+        const div = document.createElement('div');
+        div.className = 'message user-message';
+        div.innerHTML = `<div class="message-content"><p>${escHtml(text)}</p></div>`;
+        chatbox.appendChild(div);
+        scrollBottom();
     }
 
-    function appendMessage(text, sender) {
-        const messageDiv = document.createElement('div');
-        messageDiv.classList.add('message', `${sender}-message`);
-
-        const contentDiv = document.createElement('div');
-        contentDiv.classList.add('message-content'); 
-
-        const messageParagraph = document.createElement('p');
-        messageParagraph.innerHTML = text; 
-    
-        contentDiv.appendChild(messageParagraph);
-        messageDiv.appendChild(contentDiv);
-
-        chatbox.appendChild(messageDiv);
-
-        chatbox.scrollTop = chatbox.scrollHeight;
+    function appendThinking() {
+        const div = document.createElement('div');
+        div.className = 'message bot-message';
+        div.innerHTML = `<div class="message-content"><div class="thinking"><span></span><span></span><span></span></div></div>`;
+        chatbox.appendChild(div);
+        scrollBottom();
+        return div;
     }
+
+    function appendBotResult(sentiment, confidence) {
+        const isPositive = sentiment === 'Positive';
+        const pct = (confidence * 100).toFixed(1);
+        const icon = isPositive ? '✦' : '✧';
+        const chipClass = isPositive ? 'chip-positive' : 'chip-negative';
+        const div = document.createElement('div');
+        div.className = 'message bot-message';
+        div.innerHTML = `
+            <div class="message-content">
+                <div class="bot-label">Analysis</div>
+                <div class="sentiment-result">
+                    <div class="sentiment-chip ${chipClass}">${icon} ${sentiment}</div>
+                    <div class="confidence-bar-wrap">
+                        <div class="confidence-bar-bg">
+                            <div class="confidence-bar-fill" style="width:0%"></div>
+                        </div>
+                        <span class="confidence-label">${pct}%</span>
+                    </div>
+                </div>
+            </div>`;
+        chatbox.appendChild(div);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            div.querySelector('.confidence-bar-fill').style.width = pct + '%';
+        }));
+        scrollBottom();
+    }
+
+    function appendError() {
+        const div = document.createElement('div');
+        div.className = 'message bot-message';
+        div.innerHTML = `<div class="message-content"><div class="bot-label">Error</div><p style="color:#c0392b;font-size:.88rem">Model server is currently unavailable.</p></div>`;
+        chatbox.appendChild(div);
+        scrollBottom();
+    }
+
+    async function getSentiment(text, thinkingEl) {
+        try {
+            const res = await fetch('http://127.0.0.1:3000/predict_sentiment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text })
+            });
+            if (!res.ok) throw new Error(res.status);
+            const data = await res.json();
+            const disp = data.sentiment === 'Positive' ? data.confidence : 1 - data.confidence;
+            thinkingEl.remove();
+            appendBotResult(data.sentiment, disp);
+        } catch {
+            thinkingEl.remove();
+            appendError();
+        }
+    }
+
+    function scrollBottom() { chatbox.scrollTop = chatbox.scrollHeight; }
+    function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 </script>
 </body>
 </html>
